@@ -151,6 +151,20 @@ impl ClientHandler {
     }
 
     fn progress(&self, mgr: &LspManager, params: Value) {
+        if self.server.name == "phpantom"
+            && let Some(token) = params["token"].as_str()
+        {
+            if let Some(id) = token.strip_prefix(crate::server::REQUEST_PROGRESS_PREFIX) {
+                if let (Ok(id), Ok(update)) = (id.parse::<u32>(), serde_json::from_value(params["value"].clone())) {
+                    self.server.request_progress(mgr.sink(), TaskId(id), update);
+                }
+                return;
+            }
+            // Find Usages owns its UI. Implementation requests use the client token above.
+            if matches!(token.split('/').next(), Some("find_references" | "goto_implementation")) {
+                return;
+            }
+        }
         let token = progress_key(&params["token"]);
         let value = &params["value"];
         let kind = value.get("kind").and_then(Value::as_str);
